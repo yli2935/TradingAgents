@@ -274,3 +274,16 @@ def select_llm_provider() -> tuple[str, str]:
     print(f"You selected: {display_name}\tURL: {url}")
     
     return display_name, url
+
+def ask_generate_xiaohongshu_copy() -> bool:
+    """询问用户是否生成小红书文案"""
+    result = questionary.confirm(
+        "是否需要自动生成一份适合小红书发布的投资文案？（中文输出，适合30岁左右人群，风格专业）",
+        default=True,
+        style=questionary.Style([
+            ("selected", "fg:magenta noinherit"),
+            ("highlighted", "fg:magenta noinherit"),
+            ("pointer", "fg:magenta noinherit"),
+        ]),
+    ).ask()
+    return bool(result)

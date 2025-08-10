@@ -1,3 +1,10 @@
+'''
+Author: Li yli2935@uwo.ca
+Date: 2025-07-02 18:29:54
+LastEditors: Li
+LastEditTime: 2025-07-08 20:08:43
+FilePath: /TradingAgents/tradingagents/default_config.py
+'''
 import os
 
 DEFAULT_CONFIG = {

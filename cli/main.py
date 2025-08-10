@@ -69,6 +69,7 @@ class MessageBuffer:
             "investment_plan": None,
             "trader_investment_plan": None,
             "final_trade_decision": None,
+            "xiaohongshu_copy": None,
         }
 
     def add_message(self, message_type, content):
@@ -110,6 +111,7 @@ class MessageBuffer:
                 "investment_plan": "Research Team Decision",
                 "trader_investment_plan": "Trading Team Plan",
                 "final_trade_decision": "Portfolio Management Decision",
+                "xiaohongshu_copy": "小红书文案",
             }
             self.current_report = (
                 f"### {section_titles[latest_section]}\n{latest_content}"
@@ -163,6 +165,11 @@ class MessageBuffer:
         if self.report_sections["final_trade_decision"]:
             report_parts.append("## Portfolio Management Decision")
             report_parts.append(f"{self.report_sections['final_trade_decision']}")
+
+        # 小红书文案
+        if self.report_sections["xiaohongshu_copy"]:
+            report_parts.append("## 小红书文案（适合30岁人群，中文专业风格）")
+            report_parts.append(f"{self.report_sections['xiaohongshu_copy']}")
 
         self.final_report = "\n\n".join(report_parts) if report_parts else None
 
@@ -480,6 +487,14 @@ def get_user_selections():
     selected_shallow_thinker = select_shallow_thinking_agent(selected_llm_provider)
     selected_deep_thinker = select_deep_thinking_agent(selected_llm_provider)
 
+    # Step 7: 是否生成小红书文案
+    console.print(
+        create_question_box(
+            "Step 7: 小红书文案生成", "是否需要自动生成一份适合小红书发布的投资文案？（中文输出，适合30岁左右人群，风格专业）"
+        )
+    )
+    generate_xiaohongshu_copy = ask_generate_xiaohongshu_copy()
+
     return {
         "ticker": selected_ticker,
         "analysis_date": analysis_date,
@@ -489,6 +504,7 @@ def get_user_selections():
         "backend_url": backend_url,
         "shallow_thinker": selected_shallow_thinker,
         "deep_thinker": selected_deep_thinker,
+        "generate_xiaohongshu_copy": generate_xiaohongshu_copy,
     }
 
 
@@ -705,6 +721,17 @@ def display_complete_report(final_state):
                 )
             )
 
+    # VI. 小红书文案
+    if final_state.get("xiaohongshu_copy"):
+        console.print(
+            Panel(
+                Markdown(final_state["xiaohongshu_copy"]),
+                title="VI. 小红书文案（适合30岁人群，中文专业风格）",
+                border_style="magenta",
+                padding=(1, 2),
+            )
+        )
+
 
 def update_research_team_status(status):
     """Update status for all research team members and trader."""
@@ -746,7 +773,10 @@ def run_analysis():
 
     # Initialize the graph
     graph = TradingAgentsGraph(
-        [analyst.value for analyst in selections["analysts"]], config=config, debug=True
+        [analyst.value for analyst in selections["analysts"]],
+        config=config,
+        debug=True,
+        generate_xiaohongshu_copy=selections.get("generate_xiaohongshu_copy", False)
     )
 
     # Create result directory

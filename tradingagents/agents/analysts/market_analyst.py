@@ -1,3 +1,10 @@
+'''
+Author: Li yli2935@uwo.ca
+Date: 2025-07-02 18:29:54
+LastEditors: Li
+LastEditTime: 2025-07-05 13:21:08
+FilePath: /TradingAgents/tradingagents/agents/analysts/market_analyst.py
+'''
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 import time
 import json

@@ -41,7 +41,7 @@ class GraphSetup:
         self.conditional_logic = conditional_logic
 
     def setup_graph(
-        self, selected_analysts=["market", "social", "news", "fundamentals"]
+        self, selected_analysts=["market", "social", "news", "fundamentals"], generate_xiaohongshu_copy=False
     ):
         """Set up and compile the agent workflow graph.
 
@@ -201,5 +201,14 @@ class GraphSetup:
 
         workflow.add_edge("Risk Judge", END)
 
+        # 如果需要生成小红书文案，添加节点和连边
+        if generate_xiaohongshu_copy:
+            xiaohongshu_agent_node = create_xiaohongshu_agent(self.deep_thinking_llm)
+            workflow.add_node("Xiaohongshu Agent", xiaohongshu_agent_node)
+            workflow.add_edge("Risk Judge", "Xiaohongshu Agent")
+            workflow.add_edge("Xiaohongshu Agent", END)
+        graph = workflow.compile()
+
         # Compile and return
-        return workflow.compile()
+        return graph
+        

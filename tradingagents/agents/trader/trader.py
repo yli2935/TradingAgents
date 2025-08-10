@@ -1,3 +1,10 @@
+'''
+Author: Li yli2935@uwo.ca
+Date: 2025-07-02 18:29:54
+LastEditors: Li
+LastEditTime: 2025-07-06 11:21:57
+FilePath: /TradingAgents/tradingagents/agents/trader/trader.py
+'''
 import functools
 import time
 import json
@@ -27,7 +34,7 @@ def create_trader(llm, memory):
         messages = [
             {
                 "role": "system",
-                "content": f"""You are a trading agent analyzing market data to make investment decisions. Based on your analysis, provide a specific recommendation to buy, sell, or hold. End with a firm decision and always conclude your response with 'FINAL TRANSACTION PROPOSAL: **BUY/HOLD/SELL**' to confirm your recommendation. Do not forget to utilize lessons from past decisions to learn from your mistakes. Here is some reflections from similar situatiosn you traded in and the lessons learned: {past_memory_str}""",
+                "content": f"""You are a trading agent analyzing market data to make investment decisions. Based on your analysis, provide a specific recommendation to buy, sell, or hold. End with a firm decision and always conclude your response with 'FINAL TRANSACTION PROPOSAL: **BUY/HOLD/SELL**' to confirm your recommendation. Do not forget to utilize lessons from past decisions to learn from your mistakes. Here is some reflections from similar situations you traded in and the lessons learned: {past_memory_str}\n\nIn your report, you MUST include a section titled 'Today's Investment Rationale', where you clearly state your reasoning for today's action, and specify the position size adjustment (for example, how much percentage to increase or decrease the position today, such as 'Today, increase position by 20%' or 'Today, reduce position by 10%'). Make sure this section is explicit and easy to find in your response.""",
             },
             context,
         ]

@@ -10,7 +10,7 @@ class FinancialSituationMemory:
         else:
             self.embedding = "text-embedding-3-small"
         self.client = OpenAI(base_url=config["backend_url"])
-        self.chroma_client = chromadb.Client(Settings(allow_reset=True))
+        self.chroma_client = chromadb.Client(Settings(persist_directory='/Users/liyaguang/udemy/TradingAgents/memory_data'))
         self.situation_collection = self.chroma_client.create_collection(name=name)
 
     def get_embedding(self, text):
@@ -68,8 +68,11 @@ class FinancialSituationMemory:
 
 
 if __name__ == "__main__":
-    # Example usage
-    matcher = FinancialSituationMemory()
+    # 构造一个简单的 config 字典
+    config = {
+        "backend_url": "https://api.openai.com/v1"  # 或你的实际 backend_url
+    }
+    matcher = FinancialSituationMemory("test_memory", config)
 
     # Example data
     example_data = [
