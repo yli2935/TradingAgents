@@ -11,6 +11,22 @@ ANALYST_ORDER = [
 ]
 
 
+def select_analysis_mode() -> str:
+    """Select analysis mode: trading or company."""
+    choice = questionary.select(
+        "Select Analysis Mode:",
+        choices=[
+            questionary.Choice("Trading (BUY/SELL/HOLD pipeline)", value="trading"),
+            questionary.Choice("Company (8-section company analysis)", value="company"),
+        ],
+        instruction="\n- Use arrow keys to navigate\n- Press Enter to select",
+    ).ask()
+
+    if choice is None:
+        return "trading"
+    return choice
+
+
 def get_ticker() -> str:
     """Prompt the user to enter a ticker symbol."""
     ticker = questionary.text(

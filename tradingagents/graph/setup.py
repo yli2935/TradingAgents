@@ -41,20 +41,90 @@ class GraphSetup:
         self.conditional_logic = conditional_logic
 
     def setup_graph(
-        self, selected_analysts=["market", "social", "news", "fundamentals"], generate_xiaohongshu_copy=False
+        self,
+        selected_analysts=["market", "social", "news", "fundamentals"],
+        generate_xiaohongshu_copy=False,
+        mode: str = "trading",
     ):
         """Set up and compile the agent workflow graph.
 
         Args:
-            selected_analysts (list): List of analyst types to include. Options are:
-                - "market": Market analyst
-                - "social": Social media analyst
-                - "news": News analyst
-                - "fundamentals": Fundamentals analyst
+            selected_analysts (list): List of analyst types to include.
+            mode (str): 'trading' or 'company'
         """
         if len(selected_analysts) == 0:
             raise ValueError("Trading Agents Graph Setup Error: no analysts selected!")
 
+        # Company analysis mode: linear pipeline of 8 sections
+        if mode == "company":
+            workflow = StateGraph(AgentState)
+
+            # Build mapping
+            analyst_nodes = {}
+            delete_nodes = {}
+            tool_nodes = {}
+
+            mapping = {
+                "overview": (create_company_overview_analyst, "overview"),
+                "business": (create_company_business_analyst, "business"),
+                "market_competition": (create_company_market_competition_analyst, "market_competition"),
+                "financials": (create_company_financials_analyst, "financials"),
+                "team_culture": (create_company_team_culture_analyst, "team_culture"),
+                "clients_partners": (create_company_clients_partners_analyst, "clients_partners"),
+                "reputation": (create_company_reputation_analyst, "reputation"),
+                "strategy": (create_company_strategy_analyst, "strategy"),
+            }
+
+            def make_company_should_continue(tool_key: str, display_key_cap: str):
+                def _should_continue(state: AgentState):
+                    messages = state["messages"]
+                    last_message = messages[-1]
+                    if getattr(last_message, "tool_calls", None):
+                        return f"tools_{tool_key}"
+                    return f"Msg Clear {display_key_cap}"
+                return _should_continue
+
+            for key in selected_analysts:
+                if key not in mapping:
+                    raise ValueError(f"Unknown company analyst: {key}")
+                creator, tool_key = mapping[key]
+                analyst_nodes[key] = creator(self.quick_thinking_llm, self.toolkit)
+                delete_nodes[key] = create_msg_delete()
+                tool_nodes[key] = self.tool_nodes[tool_key]
+
+            # Add nodes
+            for key in selected_analysts:
+                display_cap = key.capitalize()
+                workflow.add_node(f"{display_cap} Analyst", analyst_nodes[key])
+                workflow.add_node(f"Msg Clear {display_cap}", delete_nodes[key])
+                workflow.add_node(f"tools_{key}", tool_nodes[key])
+
+            # Edges
+            first = selected_analysts[0]
+            workflow.add_edge(START, f"{first.capitalize()} Analyst")
+
+            for i, key in enumerate(selected_analysts):
+                display_cap = key.capitalize()
+                current_analyst = f"{display_cap} Analyst"
+                current_tools = f"tools_{key}"
+                current_clear = f"Msg Clear {display_cap}"
+                should_continue_fn = make_company_should_continue(key, display_cap)
+                workflow.add_conditional_edges(
+                    current_analyst,
+                    should_continue_fn,
+                    [current_tools, current_clear],
+                )
+                workflow.add_edge(current_tools, current_analyst)
+
+                if i < len(selected_analysts) - 1:
+                    next_key = selected_analysts[i + 1]
+                    workflow.add_edge(current_clear, f"{next_key.capitalize()} Analyst")
+                else:
+                    workflow.add_edge(current_clear, END)
+
+            return workflow.compile()
+
+        # Trading mode (legacy)
         # Create analyst nodes
         analyst_nodes = {}
         delete_nodes = {}

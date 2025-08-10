@@ -7,8 +7,14 @@ from datetime import date
 from typing import Dict, Any, Tuple, List, Optional
 
 from langchain_openai import ChatOpenAI
-from langchain_anthropic import ChatAnthropic
-from langchain_google_genai import ChatGoogleGenerativeAI
+try:
+    from langchain_anthropic import ChatAnthropic
+except Exception:
+    ChatAnthropic = None
+try:
+    from langchain_google_genai import ChatGoogleGenerativeAI
+except Exception:
+    ChatGoogleGenerativeAI = None
 
 from langgraph.prebuilt import ToolNode
 
@@ -63,9 +69,13 @@ class TradingAgentsGraph:
             self.deep_thinking_llm = ChatOpenAI(model=self.config["deep_think_llm"], base_url=self.config["backend_url"])
             self.quick_thinking_llm = ChatOpenAI(model=self.config["quick_think_llm"], base_url=self.config["backend_url"])
         elif self.config["llm_provider"].lower() == "anthropic":
+            if ChatAnthropic is None:
+                raise ModuleNotFoundError("langchain_anthropic is not installed")
             self.deep_thinking_llm = ChatAnthropic(model=self.config["deep_think_llm"], base_url=self.config["backend_url"])
             self.quick_thinking_llm = ChatAnthropic(model=self.config["quick_think_llm"], base_url=self.config["backend_url"])
         elif self.config["llm_provider"].lower() == "google":
+            if ChatGoogleGenerativeAI is None:
+                raise ModuleNotFoundError("langchain_google_genai is not installed")
             self.deep_thinking_llm = ChatGoogleGenerativeAI(model=self.config["deep_think_llm"])
             self.quick_thinking_llm = ChatGoogleGenerativeAI(model=self.config["quick_think_llm"])
         else:
@@ -73,7 +83,7 @@ class TradingAgentsGraph:
         
         self.toolkit = Toolkit(config=self.config)
 
-        # Initialize memories
+        # Initialize memories (legacy for trading mode)
         self.bull_memory = FinancialSituationMemory("bull_memory", self.config)
         self.bear_memory = FinancialSituationMemory("bear_memory", self.config)
         self.trader_memory = FinancialSituationMemory("trader_memory", self.config)
@@ -108,11 +118,15 @@ class TradingAgentsGraph:
         self.log_states_dict = {}  # date to full state dict
 
         # Set up the graph
-        self.graph = self.graph_setup.setup_graph(selected_analysts, generate_xiaohongshu_copy=generate_xiaohongshu_copy)
+        self.graph = self.graph_setup.setup_graph(
+            selected_analysts,
+            generate_xiaohongshu_copy=generate_xiaohongshu_copy,
+            mode=self.config.get("analysis_mode", "trading"),
+        )
 
     def _create_tool_nodes(self) -> Dict[str, ToolNode]:
         """Create tool nodes for different data sources."""
-        return {
+        nodes = {
             "market": ToolNode(
                 [
                     # online tools
@@ -155,6 +169,22 @@ class TradingAgentsGraph:
             ),
         }
 
+        # Company analysis tool nodes
+        nodes.update(
+            {
+                "overview": ToolNode([self.toolkit.get_company_overview_openai]),
+                "business": ToolNode([self.toolkit.get_company_products_openai]),
+                "market_competition": ToolNode([self.toolkit.get_market_competition_openai]),
+                "financials": ToolNode([self.toolkit.get_company_financials_openai]),
+                "team_culture": ToolNode([self.toolkit.get_team_culture_openai]),
+                "clients_partners": ToolNode([self.toolkit.get_clients_partners_openai]),
+                "reputation": ToolNode([self.toolkit.get_company_reputation_openai]),
+                "strategy": ToolNode([self.toolkit.get_strategy_roadmap_openai]),
+            }
+        )
+
+        return nodes
+
     def propagate(self, company_name, trade_date):
         """Run the trading agents graph for a company on a specific date."""
 
@@ -187,7 +217,26 @@ class TradingAgentsGraph:
         # Log state
         self._log_state(trade_date, final_state)
 
-        # Return decision and processed signal
+        # Return according to mode
+        if self.config.get("analysis_mode", "trading") == "company":
+            # Assemble a compact structured summary string
+            summary = (
+                "\n\n".join(
+                    [
+                        final_state.get("overview_report", ""),
+                        final_state.get("business_products_report", ""),
+                        final_state.get("market_competition_report", ""),
+                        final_state.get("financial_report_company", ""),
+                        final_state.get("team_culture_report", ""),
+                        final_state.get("clients_partners_report", ""),
+                        final_state.get("reputation_report", ""),
+                        final_state.get("strategy_report", ""),
+                    ]
+                ).strip()
+            )
+            return final_state, summary
+
+        # Trading legacy: Return decision and processed signal
         return final_state, self.process_signal(final_state["final_trade_decision"])
 
     def _log_state(self, trade_date, final_state):
@@ -195,61 +244,41 @@ class TradingAgentsGraph:
         self.log_states_dict[str(trade_date)] = {
             "company_of_interest": final_state["company_of_interest"],
             "trade_date": final_state["trade_date"],
-            "market_report": final_state["market_report"],
-            "sentiment_report": final_state["sentiment_report"],
-            "news_report": final_state["news_report"],
-            "fundamentals_report": final_state["fundamentals_report"],
+            # legacy fields
+            "market_report": final_state.get("market_report", ""),
+            "sentiment_report": final_state.get("sentiment_report", ""),
+            "news_report": final_state.get("news_report", ""),
+            "fundamentals_report": final_state.get("fundamentals_report", ""),
+            # company fields
+            "overview_report": final_state.get("overview_report", ""),
+            "business_products_report": final_state.get("business_products_report", ""),
+            "market_competition_report": final_state.get("market_competition_report", ""),
+            "financial_report_company": final_state.get("financial_report_company", ""),
+            "team_culture_report": final_state.get("team_culture_report", ""),
+            "clients_partners_report": final_state.get("clients_partners_report", ""),
+            "reputation_report": final_state.get("reputation_report", ""),
+            "strategy_report": final_state.get("strategy_report", ""),
+            # debates (legacy)
             "investment_debate_state": {
-                "bull_history": final_state["investment_debate_state"]["bull_history"],
-                "bear_history": final_state["investment_debate_state"]["bear_history"],
-                "history": final_state["investment_debate_state"]["history"],
-                "current_response": final_state["investment_debate_state"][
-                    "current_response"
-                ],
-                "judge_decision": final_state["investment_debate_state"][
-                    "judge_decision"
-                ],
+                "bull_history": final_state.get("investment_debate_state", {}).get("bull_history", ""),
+                "bear_history": final_state.get("investment_debate_state", {}).get("bear_history", ""),
+                "history": final_state.get("investment_debate_state", {}).get("history", ""),
+                "current_response": final_state.get("investment_debate_state", {}).get(
+                    "current_response", ""
+                ),
+                "judge_decision": final_state.get("investment_debate_state", {}).get(
+                    "judge_decision", ""
+                ),
             },
-            "trader_investment_decision": final_state["trader_investment_plan"],
+            "trader_investment_decision": final_state.get("trader_investment_plan", ""),
             "risk_debate_state": {
-                "risky_history": final_state["risk_debate_state"]["risky_history"],
-                "safe_history": final_state["risk_debate_state"]["safe_history"],
-                "neutral_history": final_state["risk_debate_state"]["neutral_history"],
-                "history": final_state["risk_debate_state"]["history"],
-                "judge_decision": final_state["risk_debate_state"]["judge_decision"],
+                "risky_history": final_state.get("risk_debate_state", {}).get("risky_history", ""),
+                "safe_history": final_state.get("risk_debate_state", {}).get("safe_history", ""),
+                "neutral_history": final_state.get("risk_debate_state", {}).get("neutral_history", ""),
+                "history": final_state.get("risk_debate_state", {}).get("history", ""),
+                "judge_decision": final_state.get("risk_debate_state", {}).get("judge_decision", ""),
             },
-            "investment_plan": final_state["investment_plan"],
-            "final_trade_decision": final_state["final_trade_decision"],
         }
 
-        # Save to file
-        directory = Path(f"eval_results/{self.ticker}/TradingAgentsStrategy_logs/")
-        directory.mkdir(parents=True, exist_ok=True)
-
-        with open(
-            f"eval_results/{self.ticker}/TradingAgentsStrategy_logs/full_states_log.json",
-            "w",
-        ) as f:
-            json.dump(self.log_states_dict, f, indent=4)
-
-    def reflect_and_remember(self, returns_losses):
-        """Reflect on decisions and update memory based on returns."""
-        self.reflector.reflect_bull_researcher(
-            self.curr_state, returns_losses, self.bull_memory
-        )
-        self.reflector.reflect_bear_researcher(
-            self.curr_state, returns_losses, self.bear_memory
-        )
-        self.reflector.reflect_trader(
-            self.curr_state, returns_losses, self.trader_memory
-        )
-        self.reflector.reflect_invest_judge(
-            self.curr_state, returns_losses, self.invest_judge_memory
-        )
-        self.reflector.reflect_risk_manager(
-            self.curr_state, returns_losses, self.risk_manager_memory
-        )
-
-    def process_signal(self, full_signal):
-        """Process a signal to extract the core decision."""
-        return self.signal_processor.process_signal(full_signal)
+    def process_signal(self, signal: str) -> str:
+        return self.signal_processor.process_signal(signal)

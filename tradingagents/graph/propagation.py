@@ -1,3 +1,10 @@
+'''
+Author: Li yli2935@uwo.ca
+Date: 2025-07-02 18:29:54
+LastEditors: Li
+LastEditTime: 2025-08-10 16:26:46
+FilePath: /TradingAgents/tradingagents/graph/propagation.py
+'''
 # TradingAgents/graph/propagation.py
 
 from typing import Dict, Any
@@ -35,10 +42,20 @@ class Propagator:
                     "count": 0,
                 }
             ),
+            # trading legacy reports
             "market_report": "",
             "fundamentals_report": "",
             "sentiment_report": "",
             "news_report": "",
+            # company analysis reports
+            "overview_report": "",
+            "business_products_report": "",
+            "market_competition_report": "",
+            "financial_report_company": "",
+            "team_culture_report": "",
+            "clients_partners_report": "",
+            "reputation_report": "",
+            "strategy_report": "",
         }
 
     def get_graph_args(self) -> Dict[str, Any]:

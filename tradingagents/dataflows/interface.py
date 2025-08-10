@@ -16,6 +16,49 @@ from openai import OpenAI
 from .config import get_config, set_config, DATA_DIR
 
 
+def _extract_text(resp) -> str:
+    """Best-effort extraction of plain text from OpenAI Responses API return."""
+    # Prefer unified text property if present
+    try:
+        text = getattr(resp, "output_text", None)
+        if isinstance(text, str) and text.strip():
+            return text
+    except Exception:
+        pass
+
+    # Try to traverse the structured output blocks
+    try:
+        outputs = getattr(resp, "output", None)
+        if outputs:
+            parts = []
+            for item in outputs:
+                content_list = getattr(item, "content", None)
+                if isinstance(content_list, list):
+                    for block in content_list:
+                        # dict style block
+                        if isinstance(block, dict):
+                            if "text" in block and isinstance(block["text"], str):
+                                parts.append(block["text"])
+                        else:
+                            # object style with .text
+                            text_attr = getattr(block, "text", None)
+                            if isinstance(text_attr, str):
+                                parts.append(text_attr)
+                else:
+                    # fallback to string of item
+                    parts.append(str(item))
+            if parts:
+                return "\n".join(parts)
+    except Exception:
+        pass
+
+    # Fallback to string
+    try:
+        return str(resp)
+    except Exception:
+        return ""
+
+
 def get_finnhub_news(
     ticker: Annotated[
         str,
@@ -734,7 +777,7 @@ def get_stock_news_openai(ticker, curr_date):
         store=True,
     )
 
-    return response.output[1].content[0].text
+    return _extract_text(response)
 
 
 def get_global_news_openai(curr_date):
@@ -769,7 +812,7 @@ def get_global_news_openai(curr_date):
         store=True,
     )
 
-    return response.output[1].content[0].text
+    return _extract_text(response)
 
 
 def get_fundamentals_openai(ticker, curr_date):
@@ -804,4 +847,80 @@ def get_fundamentals_openai(ticker, curr_date):
         store=True,
     )
 
-    return response.output[1].content[0].text
+    return _extract_text(response)
+
+
+def _openai_web_search(prompt_text: str) -> str:
+    config = get_config()
+    client = OpenAI(base_url=config["backend_url"])
+    response = client.responses.create(
+        model=config["quick_think_llm"],
+        input=[
+            {
+                "role": "system",
+                "content": [{"type": "input_text", "text": prompt_text}],
+            }
+        ],
+        text={"format": {"type": "text"}},
+        reasoning={},
+        tools=[
+            {
+                "type": "web_search_preview",
+                "user_location": {"type": "approximate"},
+                "search_context_size": "low",
+            }
+        ],
+        temperature=1,
+        max_output_tokens=4096,
+        top_p=1,
+        store=True,
+    )
+    return _extract_text(response)
+
+
+def get_company_overview_openai(company: str, curr_date: str) -> str:
+    return _openai_web_search(
+        f"以{company}为对象，基于{curr_date}之前近一年公开信息，汇总公司概况：成立时间与历史沿革、所在地/办公地、公司规模（员工数/地域）、法律结构（上市/私营/子公司）。优先来源：官网关于我们、百科、企查查、天眼查、LinkedIn、Crunchbase。最后给出要点列表和一个 Markdown 表格。"
+    )
+
+
+def get_company_products_openai(company: str, curr_date: str) -> str:
+    return _openai_web_search(
+        f"以{company}为对象，基于{curr_date}之前公开信息，梳理主营业务、业务模式（B2B/B2C/B2G）、产品矩阵与技术差异化/专利/平台优势。优先来源：官网产品页、产品介绍视频、App体验、客户案例。输出要点与一个 Markdown 表格。"
+    )
+
+
+def get_market_competition_openai(company: str, curr_date: str) -> str:
+    return _openai_web_search(
+        f"以{company}为对象，基于{curr_date}之前公开信息，分析目标客户群、市场份额位置、主要竞争对手与差异、行业趋势与前景。优先来源：行业研究报告（艾瑞、艾媒、CB Insights）、新闻、投资者关系资料。输出要点与一个 Markdown 表格。"
+    )
+
+
+def get_company_financials_openai(company: str, curr_date: str) -> str:
+    return _openai_web_search(
+        f"以{company}为对象，基于{curr_date}之前公开信息，整理财务状况：营收与利润、融资情况（轮次/金额/投资方）、成本结构与盈利模式。优先来源：招股书、Crunchbase、36氪、天眼查。输出要点与一个 Markdown 表格。"
+    )
+
+
+def get_team_culture_openai(company: str, curr_date: str) -> str:
+    return _openai_web_search(
+        f"以{company}为对象，基于{curr_date}之前公开信息，梳理团队与文化：创始与高管团队（履历/风格）、组织结构与用人策略（是否扁平/重创新/远程等）、企业文化与价值观、员工福利与社会责任。优先来源：LinkedIn、Glassdoor、公开演讲/访谈。输出要点与一个 Markdown 表格。"
+    )
+
+
+def get_clients_partners_openai(company: str, curr_date: str) -> str:
+    return _openai_web_search(
+        f"以{company}为对象，基于{curr_date}之前公开信息，梳理客户与合作伙伴：客户类型与标杆案例、客户满意度（如NPS/留存）、生态伙伴与上下游整合。优先来源：官网案例、新闻稿、社交媒体、行业活动资料。输出要点与一个 Markdown 表格。"
+    )
+
+
+def get_company_reputation_openai(company: str, curr_date: str) -> str:
+    return _openai_web_search(
+        f"以{company}为对象，检索{curr_date}之前近一年的媒体与用户舆情：正/负面新闻、用户口碑与争议点、品牌影响力（是否上榜独角兽/创新公司等）。优先来源：新闻、知乎、小红书、微博、Reddit、Trustpilot。输出要点与一个 Markdown 表格并标注时间范围。"
+    )
+
+
+def get_strategy_roadmap_openai(company: str, curr_date: str) -> str:
+    return _openai_web_search(
+        f"以{company}为对象，基于{curr_date}之前公开信息，总结未来战略与规划：战略目标（如5年/上市）、市场扩张计划、新产品与技术路线图。优先来源：CEO讲话、战略报告、行业峰会演讲、路演资料。输出要点与一个 Markdown 表格。"
+    )

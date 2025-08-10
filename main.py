@@ -3,19 +3,31 @@ from tradingagents.default_config import DEFAULT_CONFIG
 
 # Create a custom config
 config = DEFAULT_CONFIG.copy()
-config["llm_provider"] = "openai"  # Use a different model
-config["backend_url"] = "https://api.openai.com/v1"  # Use a different backend
-config["deep_think_llm"] = "o4-mini"  # Use a different model
-config["quick_think_llm"] = "gpt-4o-mini"  # Use a different model
-config["max_debate_rounds"] = 1  # Increase debate rounds
-config["online_tools"] = True  # Increase debate rounds
+config["llm_provider"] = "openai"
+config["backend_url"] = "https://api.openai.com/v1"
+config["deep_think_llm"] = "o4-mini"
+config["quick_think_llm"] = "gpt-4o-mini"
+config["max_debate_rounds"] = 1
+config["online_tools"] = True
+config["analysis_mode"] = "company"
+
+selected_company_sections = [
+    "overview",
+    "business",
+    "market_competition",
+    "financials",
+    "team_culture",
+    "clients_partners",
+    "reputation",
+    "strategy",
+]
 
 # Initialize with custom config
-ta = TradingAgentsGraph(debug=True, config=config)
+ta = TradingAgentsGraph(debug=True, config=config, selected_analysts=selected_company_sections)
 
 # forward propagate
-_, decision = ta.propagate("NVDA", "2025-07-7")
-print(decision)
+_, report = ta.propagate("NVIDIA", "2025-07-07")
+print(report)
 
-# Memorize mistakes and reflect
-# ta.reflect_and_remember(1000) # parameter is the position returns
+# Optionally: reflect (legacy trading only)
+# ta.reflect_and_remember(1000)

@@ -20,6 +20,16 @@ from .managers.xiaohongshu_manager import create_xiaohongshu_agent
 
 from .trader.trader import create_trader
 
+# company analysis agents
+from .analysts.company_overview_analyst import create_company_overview_analyst
+from .analysts.company_business_analyst import create_company_business_analyst
+from .analysts.company_market_competition_analyst import create_company_market_competition_analyst
+from .analysts.company_financials_analyst import create_company_financials_analyst
+from .analysts.company_team_culture_analyst import create_company_team_culture_analyst
+from .analysts.company_clients_partners_analyst import create_company_clients_partners_analyst
+from .analysts.company_reputation_analyst import create_company_reputation_analyst
+from .analysts.company_strategy_analyst import create_company_strategy_analyst
+
 __all__ = [
     "FinancialSituationMemory",
     "Toolkit",
@@ -40,4 +50,13 @@ __all__ = [
     "create_social_media_analyst",
     "create_trader",
     "create_xiaohongshu_agent",
+    # company analysis
+    "create_company_overview_analyst",
+    "create_company_business_analyst",
+    "create_company_market_competition_analyst",
+    "create_company_financials_analyst",
+    "create_company_team_culture_analyst",
+    "create_company_clients_partners_analyst",
+    "create_company_reputation_analyst",
+    "create_company_strategy_analyst",
 ]

@@ -404,11 +404,18 @@ def get_user_selections():
     with open("./cli/static/welcome.txt", "r") as f:
         welcome_ascii = f.read()
 
+    # Step 0: select analysis mode
+    analysis_mode = select_analysis_mode()
+
     # Create welcome box content
     welcome_content = f"{welcome_ascii}\n"
     welcome_content += "[bold green]TradingAgents: Multi-Agents LLM Financial Trading Framework - CLI[/bold green]\n\n"
-    welcome_content += "[bold]Workflow Steps:[/bold]\n"
-    welcome_content += "I. Analyst Team → II. Research Team → III. Trader → IV. Risk Management → V. Portfolio Management\n\n"
+    if analysis_mode == "company":
+        welcome_content += "[bold]Workflow Steps:[/bold]\n"
+        welcome_content += "I. Company Analysts (8 sections) → Done\n\n"
+    else:
+        welcome_content += "[bold]Workflow Steps:[/bold]\n"
+        welcome_content += "I. Analyst Team → II. Research Team → III. Trader → IV. Risk Management → V. Portfolio Management\n\n"
     welcome_content += (
         "[dim]Built by [Tauric Research](https://github.com/TauricResearch)[/dim]"
     )
@@ -432,10 +439,10 @@ def get_user_selections():
             box_content += f"\n[dim]Default: {default}[/dim]"
         return Panel(box_content, border_style="blue", padding=(1, 2))
 
-    # Step 1: Ticker symbol
+    # Step 1: Ticker symbol (use company name for company mode)
     console.print(
         create_question_box(
-            "Step 1: Ticker Symbol", "Enter the ticker symbol to analyze", "SPY"
+            "Step 1: Target", "Enter the ticker symbol (trading) or company name (company)", "SPY / NVIDIA"
         )
     )
     selected_ticker = get_ticker()
@@ -457,10 +464,24 @@ def get_user_selections():
             "Step 3: Analysts Team", "Select your LLM analyst agents for the analysis"
         )
     )
-    selected_analysts = select_analysts()
-    console.print(
-        f"[green]Selected analysts:[/green] {', '.join(analyst.value for analyst in selected_analysts)}"
-    )
+
+    if analysis_mode == "company":
+        # Fixed company section order; allow deselect if desired later
+        selected_analysts = [
+            "overview",
+            "business",
+            "market_competition",
+            "financials",
+            "team_culture",
+            "clients_partners",
+            "reputation",
+            "strategy",
+        ]
+    else:
+        selected_analysts = select_analysts()
+        console.print(
+            f"[green]Selected analysts:[/green] {', '.join(analyst.value for analyst in selected_analysts)}"
+        )
 
     # Step 4: Research depth
     console.print(
@@ -496,6 +517,7 @@ def get_user_selections():
     generate_xiaohongshu_copy = ask_generate_xiaohongshu_copy()
 
     return {
+        "analysis_mode": analysis_mode,
         "ticker": selected_ticker,
         "analysis_date": analysis_date,
         "analysts": selected_analysts,
@@ -770,10 +792,16 @@ def run_analysis():
     config["deep_think_llm"] = selections["deep_thinker"]
     config["backend_url"] = selections["backend_url"]
     config["llm_provider"] = selections["llm_provider"].lower()
+    config["analysis_mode"] = selections.get("analysis_mode", "trading")
 
     # Initialize the graph
+    if config["analysis_mode"] == "company":
+        selected_analysts = selections["analysts"]  # already strings
+    else:
+        selected_analysts = [analyst.value for analyst in selections["analysts"]]
+
     graph = TradingAgentsGraph(
-        [analyst.value for analyst in selections["analysts"]],
+        selected_analysts,
         config=config,
         debug=True,
         generate_xiaohongshu_copy=selections.get("generate_xiaohongshu_copy", False)
@@ -838,9 +866,13 @@ def run_analysis():
         message_buffer.add_message(
             "System", f"Analysis date: {selections['analysis_date']}"
         )
+        if config["analysis_mode"] == "company":
+            analyst_names = ", ".join(selections["analysts"])  # strings
+        else:
+            analyst_names = ", ".join(analyst.value for analyst in selections["analysts"])  # enums
         message_buffer.add_message(
             "System",
-            f"Selected analysts: {', '.join(analyst.value for analyst in selections['analysts'])}",
+            f"Selected analysts: {analyst_names}",
         )
         update_display(layout)
 
@@ -855,8 +887,11 @@ def run_analysis():
         message_buffer.final_report = None
 
         # Update agent status to in_progress for the first analyst
-        first_analyst = f"{selections['analysts'][0].value.capitalize()} Analyst"
-        message_buffer.update_agent_status(first_analyst, "in_progress")
+        if config["analysis_mode"] == "company":
+            first_analyst_title = f"{selections['analysts'][0].capitalize()} Analyst"
+        else:
+            first_analyst_title = f"{selections['analysts'][0].value.capitalize()} Analyst"
+        message_buffer.update_agent_status(first_analyst_title, "in_progress")
         update_display(layout)
 
         # Create spinner text
@@ -901,49 +936,50 @@ def run_analysis():
                             message_buffer.add_tool_call(tool_call.name, tool_call.args)
 
                 # Update reports and agent status based on chunk content
-                # Analyst Team Reports
-                if "market_report" in chunk and chunk["market_report"]:
-                    message_buffer.update_report_section(
-                        "market_report", chunk["market_report"]
-                    )
-                    message_buffer.update_agent_status("Market Analyst", "completed")
-                    # Set next analyst to in_progress
-                    if "social" in selections["analysts"]:
-                        message_buffer.update_agent_status(
-                            "Social Analyst", "in_progress"
+                # Analyst Team Reports (trading mode)
+                if config["analysis_mode"] != "company":
+                    if "market_report" in chunk and chunk["market_report"]:
+                        message_buffer.update_report_section(
+                            "market_report", chunk["market_report"]
                         )
+                        message_buffer.update_agent_status("Market Analyst", "completed")
+                        # Set next analyst to in_progress
+                        if "social" in selections["analysts"]:
+                            message_buffer.update_agent_status(
+                                "Social Analyst", "in_progress"
+                            )
 
-                if "sentiment_report" in chunk and chunk["sentiment_report"]:
-                    message_buffer.update_report_section(
-                        "sentiment_report", chunk["sentiment_report"]
-                    )
-                    message_buffer.update_agent_status("Social Analyst", "completed")
-                    # Set next analyst to in_progress
-                    if "news" in selections["analysts"]:
-                        message_buffer.update_agent_status(
-                            "News Analyst", "in_progress"
+                    if "sentiment_report" in chunk and chunk["sentiment_report"]:
+                        message_buffer.update_report_section(
+                            "sentiment_report", chunk["sentiment_report"]
                         )
+                        message_buffer.update_agent_status("Social Analyst", "completed")
+                        # Set next analyst to in_progress
+                        if "news" in selections["analysts"]:
+                            message_buffer.update_agent_status(
+                                "News Analyst", "in_progress"
+                            )
 
-                if "news_report" in chunk and chunk["news_report"]:
-                    message_buffer.update_report_section(
-                        "news_report", chunk["news_report"]
-                    )
-                    message_buffer.update_agent_status("News Analyst", "completed")
-                    # Set next analyst to in_progress
-                    if "fundamentals" in selections["analysts"]:
-                        message_buffer.update_agent_status(
-                            "Fundamentals Analyst", "in_progress"
+                    if "news_report" in chunk and chunk["news_report"]:
+                        message_buffer.update_report_section(
+                            "news_report", chunk["news_report"]
                         )
+                        message_buffer.update_agent_status("News Analyst", "completed")
+                        # Set next analyst to in_progress
+                        if "fundamentals" in selections["analysts"]:
+                            message_buffer.update_agent_status(
+                                "Fundamentals Analyst", "in_progress"
+                            )
 
-                if "fundamentals_report" in chunk and chunk["fundamentals_report"]:
-                    message_buffer.update_report_section(
-                        "fundamentals_report", chunk["fundamentals_report"]
-                    )
-                    message_buffer.update_agent_status(
-                        "Fundamentals Analyst", "completed"
-                    )
-                    # Set all research team members to in_progress
-                    update_research_team_status("in_progress")
+                    if "fundamentals_report" in chunk and chunk["fundamentals_report"]:
+                        message_buffer.update_report_section(
+                            "fundamentals_report", chunk["fundamentals_report"]
+                        )
+                        message_buffer.update_agent_status(
+                            "Fundamentals Analyst", "completed"
+                        )
+                        # Set all research team members to in_progress
+                        update_research_team_status("in_progress")
 
                 # Research Team - Handle Investment Debate State
                 if (
@@ -1103,9 +1139,24 @@ def run_analysis():
 
             trace.append(chunk)
 
-        # Get final state and decision
+        # Get final state and output
         final_state = trace[-1]
-        decision = graph.process_signal(final_state["final_trade_decision"])
+        if config["analysis_mode"] == "company":
+            company_summary = "\n\n".join(
+                [
+                    final_state.get("overview_report", ""),
+                    final_state.get("business_products_report", ""),
+                    final_state.get("market_competition_report", ""),
+                    final_state.get("financial_report_company", ""),
+                    final_state.get("team_culture_report", ""),
+                    final_state.get("clients_partners_report", ""),
+                    final_state.get("reputation_report", ""),
+                    final_state.get("strategy_report", ""),
+                ]
+            ).strip()
+            console.print(Panel(Markdown(company_summary or "(No content)"), title="Company Analysis", border_style="green"))
+        else:
+            decision = graph.process_signal(final_state["final_trade_decision"])
 
         # Update all agent statuses to completed
         for agent in message_buffer.agent_status:
@@ -1120,8 +1171,9 @@ def run_analysis():
             if section in final_state:
                 message_buffer.update_report_section(section, final_state[section])
 
-        # Display the complete final report
-        display_complete_report(final_state)
+        # Display the complete final report (only meaningful for trading mode)
+        if config["analysis_mode"] != "company":
+            display_complete_report(final_state)
 
         update_display(layout)
 

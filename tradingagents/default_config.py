@@ -26,4 +26,6 @@ DEFAULT_CONFIG = {
     "max_recur_limit": 100,
     # Tool settings
     "online_tools": True,
+    # Analysis mode: 'trading' or 'company'
+    "analysis_mode": "trading",
 }

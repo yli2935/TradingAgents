@@ -417,3 +417,75 @@ class Toolkit:
         )
 
         return openai_fundamentals_results
+
+    @staticmethod
+    @tool
+    def get_strategy_roadmap_openai(
+        company: Annotated[str, "company name"],
+        curr_date: Annotated[str, "Current date in yyyy-mm-dd format"],
+    ):
+        """Search the web for a company's future strategy and roadmap (CEO talks, plans)."""
+        return interface.get_strategy_roadmap_openai(company, curr_date)
+
+    @staticmethod
+    @tool
+    def get_company_overview_openai(
+        company: Annotated[str, "company name"],
+        curr_date: Annotated[str, "Current date in yyyy-mm-dd format"],
+    ):
+        """Fetch company overview: history, location, size, legal structure using web search."""
+        return interface.get_company_overview_openai(company, curr_date)
+
+    @staticmethod
+    @tool
+    def get_company_products_openai(
+        company: Annotated[str, "company name"],
+        curr_date: Annotated[str, "Current date in yyyy-mm-dd format"],
+    ):
+        """Fetch business & products info: business model, product matrix, tech moat via web."""
+        return interface.get_company_products_openai(company, curr_date)
+
+    @staticmethod
+    @tool
+    def get_market_competition_openai(
+        company: Annotated[str, "company name"],
+        curr_date: Annotated[str, "Current date in yyyy-mm-dd format"],
+    ):
+        """Fetch market positioning & competition: customers, share, competitors, trends."""
+        return interface.get_market_competition_openai(company, curr_date)
+
+    @staticmethod
+    @tool
+    def get_company_financials_openai(
+        company: Annotated[str, "company name"],
+        curr_date: Annotated[str, "Current date in yyyy-mm-dd format"],
+    ):
+        """Fetch financials: revenue/profit, financing, cost structure using public sources."""
+        return interface.get_company_financials_openai(company, curr_date)
+
+    @staticmethod
+    @tool
+    def get_team_culture_openai(
+        company: Annotated[str, "company name"],
+        curr_date: Annotated[str, "Current date in yyyy-mm-dd format"],
+    ):
+        """Fetch team & culture: founders, execs, org, culture & values via web sources."""
+        return interface.get_team_culture_openai(company, curr_date)
+
+    @staticmethod
+    @tool
+    def get_clients_partners_openai(
+        company: Annotated[str, "company name"],
+        curr_date: Annotated[str, "Current date in yyyy-mm-dd format"],
+    ):
+        """Fetch customers & partners: marquee clients, NPS/retention, ecosystem partners."""
+        return interface.get_clients_partners_openai(company, curr_date)
+
+    @staticmethod
+    @tool
+    def get_company_reputation_openai(
+        company: Annotated[str, "company name"],
+        curr_date: Annotated[str, "Current date in yyyy-mm-dd format"],
+    ):
+        """Fetch reputation: media coverage, user reviews, brand awards/controversies."""
+        return interface.get_company_reputation_openai(company, curr_date)
